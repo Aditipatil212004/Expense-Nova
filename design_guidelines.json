@@ -1,0 +1,100 @@
+{
+  "theme": "dark",
+  "archetype": "Archetype 4: Swiss & High-Contrast (Dark Mode Adapted) with Archetype 2 touches",
+  "design_philosophy": "A modern fintech dark UI that prioritizes data legibility and emotional reassurance. It uses deep obsidian backgrounds to make the financial data pop. Color is not decorative; it is purely functional (Green = Credit, Red = Debit).",
+  "typography": {
+    "heading_font": "Outfit",
+    "body_font": "Manrope",
+    "heading_classes": "font-sans tracking-tight text-white",
+    "body_classes": "font-sans tracking-normal text-gray-300",
+    "rules": [
+      "No Inter or generic sans for headings.",
+      "Balances and big numbers MUST use tracking-tighter for a tight, premium numeric display.",
+      "Labels must be uppercase, tiny, and wide spacing (tracking-[0.2em])."
+    ]
+  },
+  "colors": {
+    "description": "Deep blacks with high contrast signal colors. All values should be added to the dark mode section in index.css.",
+    "theme_variables": {
+      "--background": "0 0% 2%",
+      "--foreground": "0 0% 100%",
+      "--card": "0 0% 7%",
+      "--card-foreground": "0 0% 100%",
+      "--popover": "0 0% 7%",
+      "--popover-foreground": "0 0% 100%",
+      "--primary": "160 100% 45%",
+      "--primary-foreground": "0 0% 0%",
+      "--secondary": "0 0% 13%",
+      "--secondary-foreground": "0 0% 100%",
+      "--muted": "0 0% 10%",
+      "--muted-foreground": "0 0% 53%",
+      "--accent": "217 91% 60%",
+      "--accent-foreground": "0 0% 100%",
+      "--destructive": "3 100% 59%",
+      "--destructive-foreground": "0 0% 100%",
+      "--border": "0 0% 13%",
+      "--input": "0 0% 13%",
+      "--ring": "160 100% 45%",
+      "--chart-1": "3 100% 59%",
+      "--chart-2": "217 91% 60%",
+      "--chart-3": "273 83% 65%",
+      "--chart-4": "38 92% 50%",
+      "--chart-5": "330 81% 60%"
+    }
+  },
+  "spacing_and_layout": {
+    "container": "w-full max-w-md mx-auto min-h-screen bg-background relative pb-20 shadow-2xl",
+    "grid_strategy": "MODE B: The Control Room Grid. Mobile-first grid-cols-1, gap-4.",
+    "padding": "Generous internal padding for cards (p-6). Mobile edge padding (px-4).",
+    "alignment": "Left-align numbers and lists for scanning. Center-align the main total balance hero section for impact."
+  },
+  "surfaces_and_borders": {
+    "cards": "Flat background (bg-card), 1px solid border (border-border), no shadow. Corner radius max 16px (rounded-2xl).",
+    "headers": "Sticky headers must use Glassmorphism (bg-background/80 backdrop-blur-xl border-b border-white/10).",
+    "buttons": "Primary CTA uses solid electric green (bg-primary text-primary-foreground). Secondary buttons are Outline (border border-white/20 hover:bg-white/10)."
+  },
+  "components_strategy": {
+    "navigation": "Bottom tab navigation for mobile app feel. Fixed bottom, Glassmorphism background, icons with active state in white, inactive in muted-foreground.",
+    "charts": "Shadcn/Recharts. Pie chart for expenses. Bar chart for monthly trends. Use transparent grid lines and no axis lines for a clean look.",
+    "transactions_list": "Cardless list items. Avatar/Icon on left, Title/Date stacked in middle, Amount aligned right. Green for + credits, Red for - debits.",
+    "budget_progress": "Thin progress bars (h-2). Track uses bg-secondary, Indicator uses primary or warning colors based on percentage."
+  },
+  "motion_and_interactions": {
+    "hover": "Subtle background lightening (hover:bg-muted) for list items.",
+    "transitions": "transition-all duration-200 ease-out",
+    "charts_animation": "Animate on mount for pie and bar charts."
+  },
+  "icons_and_assets": {
+    "library": "@phosphor-icons/react",
+    "installation": "yarn add @phosphor-icons/react",
+    "usage_rules": "Use Duotone or Regular weight. Must maintain 24px size for touch targets."
+  },
+  "image_urls": [
+    {
+      "url": "https://images.unsplash.com/photo-1673234757545-21c6fd8da9bf?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2OTF8MHwxfHNlYXJjaHwyfHxhYnN0cmFjdCUyMGRhcmslMjBncmFkaWVudCUyMHRleHR1cmV8ZW58MHx8fHwxNzc0NzIwMDY0fDA&ixlib=rb-4.1.0&q=85",
+      "category": "hero_background",
+      "description": "Dark gradient texture for the main balance card background (with very low opacity / blend mode)."
+    },
+    {
+      "url": "https://images.unsplash.com/photo-1701503098048-671c0a40d458?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODR8MHwxfHNlYXJjaHwzfHx1c2VyJTIwcHJvZmlsZSUyMHBvcnRyYWl0JTIwZmFjZXxlbnwwfHx8fDE3NzQ3MjAwNjR8MA&ixlib=rb-4.1.0&q=85",
+      "category": "user_avatar",
+      "description": "User profile picture for header/dashboard top bar."
+    }
+  ],
+  "accessibility_and_testing": {
+    "contrast": "Ensure text meets APCA standards. Use text-muted-foreground for secondary text, never darker.",
+    "test_ids": "All interactive elements MUST include data-testid attribute (e.g., data-testid='add-transaction-btn')."
+  },
+  "instructions_to_main_agent": [
+    "Build a mobile-first UI wrapper (max-w-md mx-auto relative) since this is a React Web implementation of a mobile app design.",
+    "Force dark mode by default on the HTML tag or wrapper.",
+    "Use Outfit for all Headings and numbers, Manrope for body text. Add these via Google Fonts in index.html.",
+    "Implement real-time updates for the balance and transaction list using React state/effects (simulating real-time WebSocket or polling). Do not use hardcoded static views.",
+    "Use Shadcn Recharts for the Pie chart (Expense breakdown) and Bar chart (Monthly trend).",
+    "The Dashboard must have three key metrics at the top: Total Balance, Total Credited (Green), Total Debited (Red).",
+    "Create a 'New Transaction' banner/toast notification that mimics real-time SMS reading (using sonner or custom toast).",
+    "Ensure all lists are flat (cardless) with 1px border bottoms or no borders and generous gap-4 spacing.",
+    "Include a Bottom Navigation Bar with icons for Dashboard, Transactions, Insights, and Budget.",
+    "Update index.css base styles with the HSL color variables provided in these guidelines."
+  ]
+}
