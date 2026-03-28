@@ -209,8 +209,8 @@ export default function Budget() {
 
       {/* Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/80 z-50 flex items-end justify-center">
-          <div className="bg-card border-t border-border rounded-t-3xl w-full max-w-md p-6 animate-slide-up">
+        <div className="fixed inset-0 bg-black/80 z-50 flex items-end justify-center" onClick={() => setShowModal(false)}>
+          <div className="bg-card border-t border-border rounded-t-3xl w-full max-w-md p-6 animate-slide-up" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-white text-xl font-bold font-[Outfit]">New Budget</h2>
               <button onClick={() => setShowModal(false)} className="text-muted-foreground">
