@@ -1,0 +1,68 @@
+{
+  "timestamp": "2026-03-28T18:03:00.317856",
+  "total_tests": 12,
+  "passed_tests": 12,
+  "success_rate": 100.0,
+  "results": [
+    {
+      "test": "Health Check",
+      "success": true,
+      "details": ""
+    },
+    {
+      "test": "User Signup",
+      "success": true,
+      "details": ""
+    },
+    {
+      "test": "User Login",
+      "success": true,
+      "details": ""
+    },
+    {
+      "test": "Get Expenses",
+      "success": true,
+      "details": ""
+    },
+    {
+      "test": "Add Expense",
+      "success": true,
+      "details": ""
+    },
+    {
+      "test": "Add Income",
+      "success": true,
+      "details": ""
+    },
+    {
+      "test": "Get Summary",
+      "success": true,
+      "details": ""
+    },
+    {
+      "test": "Summary Structure",
+      "success": true,
+      "details": ""
+    },
+    {
+      "test": "Notification Ingest",
+      "success": true,
+      "details": ""
+    },
+    {
+      "test": "Get Budgets",
+      "success": true,
+      "details": ""
+    },
+    {
+      "test": "Add Budget",
+      "success": true,
+      "details": ""
+    },
+    {
+      "test": "Delete Budget",
+      "success": true,
+      "details": ""
+    }
+  ]
+}

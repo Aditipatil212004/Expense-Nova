@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import {
   View,
   Text,
@@ -6,449 +6,579 @@ import {
   FlatList,
   TouchableOpacity,
   Dimensions,
+  ScrollView,
+  RefreshControl,
+  Animated,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import API from "../services/api";
-import { PieChart } from "react-native-chart-kit";
+import { PieChart, BarChart } from "react-native-chart-kit";
 import { useFocusEffect } from "@react-navigation/native";
-import { useCallback } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { COLORS, CATEGORY_COLORS, CATEGORY_ICONS, SIZES } from "../constants/theme";
 
+const { width } = Dimensions.get("window");
 const POLLING_INTERVAL_MS = 5000;
 
 export default function DashboardScreen({ navigation }) {
   const [expenses, setExpenses] = useState([]);
+  const [summary, setSummary] = useState({ totalCredited: 0, totalDebited: 0 });
   const [liveNotification, setLiveNotification] = useState("");
-<<<<<<< codex/locate-real-time-transaction-notifications-6xvbir
-  const [syncEnabled, setSyncEnabled] = useState(false);
-  const [notificationSummary, setNotificationSummary] = useState({
-    totalCredited: 0,
-    totalDebited: 0,
-  });
+  const [refreshing, setRefreshing] = useState(false);
+  const [userName, setUserName] = useState("User");
   const latestExpenseIdRef = useRef(null);
+  const notificationAnim = useRef(new Animated.Value(0)).current;
 
-  const getExpenses = useCallback(async (notifyOnNewTransaction = false) => {
+  // Show notification animation
+  const showNotification = useCallback((message) => {
+    setLiveNotification(message);
+    Animated.sequence([
+      Animated.timing(notificationAnim, { toValue: 1, duration: 300, useNativeDriver: true }),
+      Animated.delay(2500),
+      Animated.timing(notificationAnim, { toValue: 0, duration: 300, useNativeDriver: true }),
+    ]).start(() => setLiveNotification(""));
+  }, [notificationAnim]);
+
+  // Fetch expenses
+  const getExpenses = useCallback(async (notifyOnNew = false) => {
     try {
       const res = await API.get("/expenses");
-      const fetchedExpenses = Array.isArray(res.data) ? res.data : [];
+      const fetched = Array.isArray(res.data) ? res.data : [];
 
-      if (fetchedExpenses.length > 0) {
-        const newestExpense = fetchedExpenses[0];
-        const hasNewTransaction =
-          latestExpenseIdRef.current && newestExpense._id !== latestExpenseIdRef.current;
-
-        if (notifyOnNewTransaction && hasNewTransaction) {
-          setLiveNotification(
-            `New ${newestExpense.category} transaction: ₹${newestExpense.amount}`
-          );
-          setTimeout(() => setLiveNotification(""), 3000);
+      if (fetched.length > 0 && notifyOnNew) {
+        const newest = fetched[0];
+        if (latestExpenseIdRef.current && newest._id !== latestExpenseIdRef.current) {
+          const typeText = newest.type === "credit" ? "Received" : "Spent";
+          showNotification(`${typeText} ₹${newest.amount} - ${newest.category}`);
         }
-
-        latestExpenseIdRef.current = newestExpense._id;
+        latestExpenseIdRef.current = newest._id;
+      } else if (fetched.length > 0) {
+        latestExpenseIdRef.current = fetched[0]._id;
       }
 
-      setExpenses(fetchedExpenses);
+      setExpenses(fetched);
     } catch (err) {
-      console.log(err);
+      // Silent fail
     }
-  }, []);
+  }, [showNotification]);
 
-  const getNotificationSummary = useCallback(async () => {
+  // Fetch summary
+  const getSummary = useCallback(async () => {
     try {
       const res = await API.get("/expenses/notifications/summary");
-      setNotificationSummary({
+      setSummary({
         totalCredited: res.data?.totalCredited || 0,
         totalDebited: res.data?.totalDebited || 0,
       });
     } catch (err) {
-      console.log("Summary error", err?.response?.data || err.message);
+      // Silent fail
     }
   }, []);
 
+  // Refresh handler
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await Promise.all([getExpenses(false), getSummary()]);
+    setRefreshing(false);
+  }, [getExpenses, getSummary]);
+
+  // Initial load
   useFocusEffect(
     useCallback(() => {
       getExpenses(false);
-      getNotificationSummary();
-    }, [getExpenses, getNotificationSummary])
+      getSummary();
+    }, [getExpenses, getSummary])
   );
 
-  useEffect(() => {
-    if (!syncEnabled) {
-      return;
-    }
-
-    const interval = setInterval(() => {
-      getExpenses(true);
-      getNotificationSummary();
-    }, POLLING_INTERVAL_MS);
-
-    return () => clearInterval(interval);
-  }, [getExpenses, getNotificationSummary, syncEnabled]);
-=======
-  const latestExpenseIdRef = useRef(null);
-
-  // ✅ FETCH EXPENSES
-  const getExpenses = useCallback(async (notifyOnNewTransaction = false) => {
-    try {
-      const res = await API.get("/expenses");
-      const fetchedExpenses = Array.isArray(res.data) ? res.data : [];
-
-      if (fetchedExpenses.length > 0) {
-        const newestExpense = fetchedExpenses[0];
-        const hasNewTransaction =
-          latestExpenseIdRef.current && newestExpense._id !== latestExpenseIdRef.current;
-
-        if (notifyOnNewTransaction && hasNewTransaction) {
-          setLiveNotification(
-            `New ${newestExpense.category} transaction: ₹${newestExpense.amount}`
-          );
-
-          setTimeout(() => {
-            setLiveNotification("");
-          }, 3000);
-        }
-
-        latestExpenseIdRef.current = newestExpense._id;
-      }
-
-      setExpenses(fetchedExpenses);
-    } catch (err) {
-      console.log(err);
-    }
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      console.log("Dashboard refreshed 🔄");
-      getExpenses(false);
-    }, [getExpenses])
-  );
-
-  // 🔔 Near real-time polling for transaction notifications
+  // Real-time polling
   useEffect(() => {
     const interval = setInterval(() => {
       getExpenses(true);
+      getSummary();
     }, POLLING_INTERVAL_MS);
-
     return () => clearInterval(interval);
-  }, [getExpenses]);
->>>>>>> main
+  }, [getExpenses, getSummary]);
 
-  const total = Array.isArray(expenses)
-    ? expenses.reduce((sum, item) => sum + item.amount, 0)
-    : 0;
+  // Calculate totals
+  const totalBalance = summary.totalCredited - summary.totalDebited;
 
-  const categoryMap = {};
-<<<<<<< codex/locate-real-time-transaction-notifications-6xvbir
-  expenses
-    .filter((e) => e.type !== "credit")
-    .forEach((e) => {
+  // Category chart data with fixed colors
+  const chartData = useMemo(() => {
+    const categoryMap = {};
+    expenses.filter(e => e.type !== "credit").forEach((e) => {
       categoryMap[e.category] = (categoryMap[e.category] || 0) + e.amount;
     });
-=======
-  expenses.forEach((e) => {
-    categoryMap[e.category] = (categoryMap[e.category] || 0) + e.amount;
-  });
->>>>>>> main
 
-  const chartData = Object.keys(categoryMap).map((key) => ({
-    name: key,
-    amount: categoryMap[key],
-    color: "#" + Math.floor(Math.random() * 16777215).toString(16),
-    legendFontColor: "#fff",
-    legendFontSize: 12,
-  }));
+    return Object.entries(categoryMap).map(([name, amount]) => ({
+      name,
+      amount,
+      color: CATEGORY_COLORS[name] || CATEGORY_COLORS.Others,
+      legendFontColor: COLORS.textSecondary,
+      legendFontSize: 11,
+    }));
+  }, [expenses]);
+
+  // Monthly trend data
+  const monthlyData = useMemo(() => {
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
+    const currentMonth = new Date().getMonth();
+    const labels = [];
+    const data = [];
+
+    for (let i = 5; i >= 0; i--) {
+      const monthIdx = (currentMonth - i + 12) % 12;
+      labels.push(months[monthIdx]);
+      
+      const monthExpenses = expenses.filter(e => {
+        const expDate = new Date(e.createdAt);
+        return expDate.getMonth() === monthIdx && e.type !== "credit";
+      });
+      data.push(monthExpenses.reduce((sum, e) => sum + e.amount, 0));
+    }
+
+    return { labels, data };
+  }, [expenses]);
+
+  // Logout handler
+  const handleLogout = async () => {
+    await AsyncStorage.removeItem("token");
+    navigation.reset({ index: 0, routes: [{ name: "Login" }] });
+  };
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.hello}>Hello,</Text>
-          <Text style={styles.name}>Aditi</Text>
-        </View>
-
-        <Ionicons name="log-out-outline" size={24} color="red" />
-      </View>
-
-<<<<<<< codex/locate-real-time-transaction-notifications-6xvbir
-      <TouchableOpacity
-        style={[styles.syncButton, syncEnabled && styles.syncButtonActive]}
-        onPress={() => setSyncEnabled((prev) => !prev)}
-      >
-        <Ionicons
-          name={syncEnabled ? "notifications" : "notifications-off"}
-          size={16}
-          color="#fff"
-        />
-        <Text style={styles.syncButtonText}>
-          {syncEnabled ? "Notification Listener Enabled" : "Enable Notification Listener"}
-        </Text>
-      </TouchableOpacity>
-
-      <Text style={styles.syncHint}>
-        Turn this on after your mobile app forwards bank/shop notification text to backend.
-      </Text>
-
-=======
->>>>>>> main
+      {/* Notification Banner */}
       {liveNotification ? (
-        <View style={styles.notificationBanner}>
+        <Animated.View 
+          style={[
+            styles.notificationBanner, 
+            { opacity: notificationAnim, transform: [{ translateY: notificationAnim.interpolate({
+              inputRange: [0, 1], outputRange: [-20, 0]
+            })}] }
+          ]}
+        >
+          <Ionicons name="notifications" size={18} color={COLORS.credit} />
           <Text style={styles.notificationText}>{liveNotification}</Text>
-        </View>
+        </Animated.View>
       ) : null}
 
-<<<<<<< codex/locate-real-time-transaction-notifications-6xvbir
-      <View style={styles.summaryRow}>
-        <View style={styles.summaryCard}>
-          <Text style={styles.summaryLabel}>Credited</Text>
-          <Text style={styles.creditText}>₹{notificationSummary.totalCredited}</Text>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.credit} />
+        }
+      >
+        {/* Header */}
+        <View style={styles.header}>
+          <View>
+            <Text style={styles.greeting}>Good {getGreeting()}</Text>
+            <Text style={styles.userName}>Welcome back</Text>
+          </View>
+          <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn} data-testid="logout-btn">
+            <Ionicons name="log-out-outline" size={22} color={COLORS.debit} />
+          </TouchableOpacity>
         </View>
-        <View style={styles.summaryCard}>
-          <Text style={styles.summaryLabel}>Debited</Text>
-          <Text style={styles.debitText}>₹{notificationSummary.totalDebited}</Text>
-        </View>
-      </View>
 
-=======
-      {/* CARD */}
->>>>>>> main
-      <LinearGradient colors={["#8b5cf6", "#6366f1"]} style={styles.card}>
-        <Text style={styles.cardTitle}>This Month's Spending</Text>
-        <Text style={styles.amount}>₹{total}</Text>
-        <Text style={styles.transactions}>{expenses.length} transactions</Text>
-      </LinearGradient>
-
-      <View style={styles.actions}>
-        <ActionButton
-          icon="add"
-          label="Add"
-          color="#8b5cf6"
-          onPress={() => navigation.navigate("AddExpense")}
-        />
-        <ActionButton
-          icon="wallet"
-          label="Budget"
-          color="#10b981"
-          onPress={() => navigation.navigate("Budget")}
-        />
-        <ActionButton
-          icon="analytics"
-          label="Insights"
-          color="#f59e0b"
-          onPress={() => navigation.navigate("Insights", { expenses })}
-        />
-      </View>
-
-      {chartData.length > 0 && (
-        <PieChart
-          data={chartData}
-          width={Dimensions.get("window").width - 40}
-          height={220}
-          chartConfig={{
-            color: () => "#fff",
-          }}
-          accessor="amount"
-          backgroundColor="transparent"
-          paddingLeft="15"
-        />
-      )}
-
-<<<<<<< codex/locate-real-time-transaction-notifications-6xvbir
-=======
-      {/* TRANSACTIONS */}
->>>>>>> main
-      <View style={styles.row}>
-        <Text style={styles.sectionTitle}>Recent Transactions</Text>
-        <Text style={styles.seeAll}>See All</Text>
-      </View>
-
-      <FlatList
-        data={expenses}
-        keyExtractor={(item, index) => item?._id || index.toString()}
-        renderItem={({ item }) => (
-          <View style={styles.item}>
-            <View>
-              <Text style={styles.itemTitle}>{item.category}</Text>
-              <Text style={styles.itemDate}>{item.type === "credit" ? "Credited" : "Debited"}</Text>
+        {/* Balance Card */}
+        <LinearGradient
+          colors={[COLORS.card, COLORS.cardLight]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.balanceCard}
+        >
+          <Text style={styles.balanceLabel}>NET BALANCE</Text>
+          <Text style={[styles.balanceAmount, { color: totalBalance >= 0 ? COLORS.credit : COLORS.debit }]}>
+            ₹{Math.abs(totalBalance).toLocaleString('en-IN')}
+          </Text>
+          
+          <View style={styles.balanceRow}>
+            <View style={styles.balanceItem}>
+              <View style={[styles.indicator, { backgroundColor: COLORS.credit }]} />
+              <View>
+                <Text style={styles.balanceItemLabel}>CREDITED</Text>
+                <Text style={[styles.balanceItemValue, { color: COLORS.credit }]}>
+                  +₹{summary.totalCredited.toLocaleString('en-IN')}
+                </Text>
+              </View>
             </View>
+            
+            <View style={styles.divider} />
+            
+            <View style={styles.balanceItem}>
+              <View style={[styles.indicator, { backgroundColor: COLORS.debit }]} />
+              <View>
+                <Text style={styles.balanceItemLabel}>DEBITED</Text>
+                <Text style={[styles.balanceItemValue, { color: COLORS.debit }]}>
+                  -₹{summary.totalDebited.toLocaleString('en-IN')}
+                </Text>
+              </View>
+            </View>
+          </View>
+        </LinearGradient>
 
-            <Text style={[styles.amountText, item.type === "credit" && styles.creditText]}>
-              ₹{item.amount}
-            </Text>
+        {/* Quick Actions */}
+        <View style={styles.actionsContainer}>
+          <QuickAction 
+            icon="add-circle" 
+            label="Add" 
+            color={COLORS.credit}
+            onPress={() => navigation.navigate("AddExpense")}
+          />
+          <QuickAction 
+            icon="wallet" 
+            label="Budget" 
+            color={COLORS.accent}
+            onPress={() => navigation.navigate("Budget")}
+          />
+          <QuickAction 
+            icon="analytics" 
+            label="Insights" 
+            color={COLORS.warning}
+            onPress={() => navigation.navigate("Insights", { expenses })}
+          />
+          <QuickAction 
+            icon="list" 
+            label="All" 
+            color={COLORS.purple}
+            onPress={() => navigation.navigate("Transactions", { expenses })}
+          />
+        </View>
+
+        {/* Expense Breakdown Pie Chart */}
+        {chartData.length > 0 && (
+          <View style={styles.chartSection}>
+            <Text style={styles.sectionTitle}>Expense Breakdown</Text>
+            <View style={styles.chartContainer}>
+              <PieChart
+                data={chartData}
+                width={width - 40}
+                height={200}
+                chartConfig={{
+                  color: () => COLORS.white,
+                }}
+                accessor="amount"
+                backgroundColor="transparent"
+                paddingLeft="15"
+                hasLegend={true}
+              />
+            </View>
           </View>
         )}
-      />
+
+        {/* Monthly Trend Bar Chart */}
+        {monthlyData.data.some(v => v > 0) && (
+          <View style={styles.chartSection}>
+            <Text style={styles.sectionTitle}>Monthly Spending</Text>
+            <BarChart
+              data={{
+                labels: monthlyData.labels,
+                datasets: [{ data: monthlyData.data.map(d => d || 0) }],
+              }}
+              width={width - 40}
+              height={180}
+              yAxisLabel="₹"
+              chartConfig={{
+                backgroundColor: COLORS.card,
+                backgroundGradientFrom: COLORS.card,
+                backgroundGradientTo: COLORS.card,
+                decimalPlaces: 0,
+                color: (opacity = 1) => `rgba(0, 229, 153, ${opacity})`,
+                labelColor: () => COLORS.textSecondary,
+                barPercentage: 0.6,
+                propsForBackgroundLines: {
+                  strokeDasharray: "",
+                  stroke: COLORS.border,
+                },
+              }}
+              style={styles.barChart}
+            />
+          </View>
+        )}
+
+        {/* Recent Transactions */}
+        <View style={styles.transactionsSection}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Recent Transactions</Text>
+            <TouchableOpacity onPress={() => navigation.navigate("Transactions", { expenses })}>
+              <Text style={styles.seeAll}>See All</Text>
+            </TouchableOpacity>
+          </View>
+
+          {expenses.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Ionicons name="receipt-outline" size={48} color={COLORS.textMuted} />
+              <Text style={styles.emptyText}>No transactions yet</Text>
+              <Text style={styles.emptySubtext}>Add your first expense or income</Text>
+            </View>
+          ) : (
+            expenses.slice(0, 5).map((item, index) => (
+              <TransactionItem key={item._id || index} item={item} />
+            ))
+          )}
+        </View>
+      </ScrollView>
     </View>
   );
 }
 
-const ActionButton = ({ icon, label, color, onPress }) => (
-  <TouchableOpacity style={styles.actionItem} onPress={onPress}>
-    <View style={[styles.iconBox, { backgroundColor: color }]}> 
-      <MaterialIcons name={icon} size={24} color="#fff" />
+// Helper components
+const QuickAction = ({ icon, label, color, onPress }) => (
+  <TouchableOpacity style={styles.actionItem} onPress={onPress} data-testid={`action-${label.toLowerCase()}`}>
+    <View style={[styles.actionIcon, { backgroundColor: color + '20' }]}>
+      <Ionicons name={icon} size={24} color={color} />
     </View>
-    <Text style={styles.actionText}>{label}</Text>
+    <Text style={styles.actionLabel}>{label}</Text>
   </TouchableOpacity>
 );
+
+const TransactionItem = ({ item }) => {
+  const isCredit = item.type === "credit";
+  const iconName = CATEGORY_ICONS[item.category] || CATEGORY_ICONS.Others;
+  const iconColor = CATEGORY_COLORS[item.category] || CATEGORY_COLORS.Others;
+  
+  return (
+    <View style={styles.transactionItem}>
+      <View style={[styles.transactionIcon, { backgroundColor: iconColor + '20' }]}>
+        <Ionicons name={iconName} size={20} color={iconColor} />
+      </View>
+      <View style={styles.transactionInfo}>
+        <Text style={styles.transactionCategory}>{item.category}</Text>
+        <Text style={styles.transactionMerchant}>{item.merchant || 'Manual entry'}</Text>
+      </View>
+      <View style={styles.transactionAmountContainer}>
+        <Text style={[styles.transactionAmount, { color: isCredit ? COLORS.credit : COLORS.debit }]}>
+          {isCredit ? '+' : '-'}₹{item.amount.toLocaleString('en-IN')}
+        </Text>
+        <Text style={styles.transactionDate}>
+          {new Date(item.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+        </Text>
+      </View>
+    </View>
+  );
+};
+
+// Helper function
+const getGreeting = () => {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Morning";
+  if (hour < 17) return "Afternoon";
+  return "Evening";
+};
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#0a0a12",
-    padding: 20,
+    backgroundColor: COLORS.background,
+  },
+  notificationBanner: {
+    position: 'absolute',
+    top: 50,
+    left: 20,
+    right: 20,
+    backgroundColor: COLORS.card,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: SIZES.radiusMd,
+    flexDirection: 'row',
+    alignItems: 'center',
+    zIndex: 100,
+    borderWidth: 1,
+    borderColor: COLORS.credit + '40',
+  },
+  notificationText: {
+    color: COLORS.white,
+    marginLeft: 10,
+    fontSize: 14,
+    fontWeight: '600',
   },
   header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 40,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 60,
+    paddingBottom: 20,
   },
-  hello: {
-    color: "#aaa",
-  },
-  name: {
-    color: "#fff",
-    fontSize: 22,
-    fontWeight: "bold",
-  },
-<<<<<<< codex/locate-real-time-transaction-notifications-6xvbir
-  syncButton: {
-    marginTop: 16,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    backgroundColor: "#374151",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  syncButtonActive: {
-    backgroundColor: "#2563eb",
-  },
-  syncButtonText: {
-    color: "#fff",
-    fontWeight: "600",
-  },
-  syncHint: {
-    color: "#9ca3af",
-    marginTop: 6,
-    fontSize: 12,
-  },
-  notificationBanner: {
-    marginTop: 12,
-=======
-
-  notificationBanner: {
-    marginTop: 16,
->>>>>>> main
-    padding: 12,
-    borderRadius: 10,
-    backgroundColor: "#1f2937",
-    borderColor: "#10b981",
-    borderWidth: 1,
-  },
-<<<<<<< codex/locate-real-time-transaction-notifications-6xvbir
-=======
-
->>>>>>> main
-  notificationText: {
-    color: "#d1fae5",
+  greeting: {
+    color: COLORS.textSecondary,
     fontSize: 14,
-    fontWeight: "600",
+    letterSpacing: 1,
+    textTransform: 'uppercase',
   },
-<<<<<<< codex/locate-real-time-transaction-notifications-6xvbir
-  summaryRow: {
-    flexDirection: "row",
-    gap: 10,
-    marginTop: 12,
+  userName: {
+    color: COLORS.white,
+    fontSize: 24,
+    fontWeight: '700',
+    marginTop: 4,
   },
-  summaryCard: {
-    flex: 1,
-    backgroundColor: "#111827",
-    borderRadius: 12,
+  logoutBtn: {
+    backgroundColor: COLORS.card,
     padding: 12,
+    borderRadius: SIZES.radiusFull,
   },
-  summaryLabel: {
-    color: "#9ca3af",
+  balanceCard: {
+    marginHorizontal: 20,
+    padding: 24,
+    borderRadius: SIZES.radiusXl,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  balanceLabel: {
+    color: COLORS.textMuted,
     fontSize: 12,
+    letterSpacing: 2,
+    marginBottom: 8,
   },
-  creditText: {
-    color: "#34d399",
-    fontWeight: "700",
-    marginTop: 4,
+  balanceAmount: {
+    fontSize: 40,
+    fontWeight: '700',
+    letterSpacing: -1,
   },
-  debitText: {
-    color: "#f87171",
-    fontWeight: "700",
-    marginTop: 4,
+  balanceRow: {
+    flexDirection: 'row',
+    marginTop: 24,
+    alignItems: 'center',
   },
-=======
-
->>>>>>> main
-  card: {
-    borderRadius: 20,
-    padding: 20,
-    marginVertical: 20,
+  balanceItem: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
-  cardTitle: {
-    color: "#ddd",
+  indicator: {
+    width: 4,
+    height: 32,
+    borderRadius: 2,
+    marginRight: 12,
   },
-  amount: {
-    color: "#fff",
-    fontSize: 32,
-    fontWeight: "bold",
-    marginVertical: 5,
+  balanceItemLabel: {
+    color: COLORS.textMuted,
+    fontSize: 10,
+    letterSpacing: 1.5,
   },
-  transactions: {
-    color: "#ddd",
-  },
-  actions: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginVertical: 20,
-  },
-  actionItem: {
-    alignItems: "center",
-  },
-  iconBox: {
-    padding: 15,
-    borderRadius: 15,
-  },
-  actionText: {
-    color: "#aaa",
-    marginTop: 5,
-  },
-  row: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 10,
-  },
-  sectionTitle: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "bold",
-  },
-  seeAll: {
-    color: "#8b5cf6",
-  },
-  item: {
-    backgroundColor: "#1a1a2e",
-    padding: 15,
-    borderRadius: 15,
-    marginBottom: 10,
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  itemTitle: {
-    color: "#fff",
-    fontWeight: "600",
-  },
-  itemDate: {
-    color: "#777",
-    fontSize: 12,
+  balanceItemValue: {
+    fontSize: 18,
+    fontWeight: '700',
     marginTop: 2,
   },
-  amountText: {
-    color: "#f87171",
-    fontWeight: "bold",
+  divider: {
+    width: 1,
+    height: 40,
+    backgroundColor: COLORS.border,
+    marginHorizontal: 16,
+  },
+  actionsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    marginTop: 24,
+  },
+  actionItem: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  actionIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: SIZES.radiusLg,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  actionLabel: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    marginTop: 8,
+    fontWeight: '500',
+  },
+  chartSection: {
+    marginTop: 32,
+    paddingHorizontal: 20,
+  },
+  sectionTitle: {
+    color: COLORS.white,
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 16,
+  },
+  chartContainer: {
+    backgroundColor: COLORS.card,
+    borderRadius: SIZES.radiusLg,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  barChart: {
+    borderRadius: SIZES.radiusLg,
+  },
+  transactionsSection: {
+    marginTop: 32,
+    paddingHorizontal: 20,
+    paddingBottom: 100,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  seeAll: {
+    color: COLORS.credit,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  emptyState: {
+    alignItems: 'center',
+    paddingVertical: 40,
+  },
+  emptyText: {
+    color: COLORS.textSecondary,
+    fontSize: 16,
+    fontWeight: '600',
+    marginTop: 12,
+  },
+  emptySubtext: {
+    color: COLORS.textMuted,
+    fontSize: 14,
+    marginTop: 4,
+  },
+  transactionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  transactionIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: SIZES.radiusMd,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  transactionInfo: {
+    flex: 1,
+    marginLeft: 14,
+  },
+  transactionCategory: {
+    color: COLORS.white,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  transactionMerchant: {
+    color: COLORS.textMuted,
+    fontSize: 13,
+    marginTop: 2,
+  },
+  transactionAmountContainer: {
+    alignItems: 'flex-end',
+  },
+  transactionAmount: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  transactionDate: {
+    color: COLORS.textMuted,
+    fontSize: 12,
+    marginTop: 2,
   },
 });

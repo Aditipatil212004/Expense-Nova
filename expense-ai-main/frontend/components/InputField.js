@@ -1,16 +1,35 @@
 import { View, TextInput, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
-export default function InputField({ icon, placeholder, secure, value, onChangeText }) {
+const COLORS = {
+  background: '#050505',
+  card: '#111117',
+  white: '#ffffff',
+  textMuted: '#6b7280',
+  border: '#222230',
+  credit: '#00E599',
+};
+
+export default function InputField({ 
+  icon, 
+  placeholder, 
+  secure, 
+  value, 
+  onChangeText,
+  keyboardType = 'default',
+  autoCapitalize = 'none',
+}) {
   return (
     <View style={styles.container}>
-      <Ionicons name={icon} size={20} color="#8b5cf6" style={styles.icon} />
+      <Ionicons name={icon} size={20} color={COLORS.credit} style={styles.icon} />
       <TextInput
         placeholder={placeholder}
-        placeholderTextColor="#aaa"
+        placeholderTextColor={COLORS.textMuted}
         secureTextEntry={secure}
         value={value}
         onChangeText={onChangeText}
+        keyboardType={keyboardType}
+        autoCapitalize={autoCapitalize}
         style={styles.input}
       />
     </View>
@@ -21,17 +40,20 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#1e1e2f",
+    backgroundColor: COLORS.card,
     borderRadius: 12,
-    paddingHorizontal: 12,
-    marginBottom: 15,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 16,
+    marginBottom: 16,
   },
   icon: {
-    marginRight: 10,
+    marginRight: 12,
   },
   input: {
     flex: 1,
-    color: "#fff",
-    height: 50,
+    color: COLORS.white,
+    fontSize: 16,
+    paddingVertical: 16,
   },
 });

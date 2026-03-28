@@ -1,53 +1,103 @@
-import { useEffect } from "react";
-import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
-
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
-
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
-
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
-
-  return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
-};
+import React, { useState, useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { Toaster } from 'sonner';
+import Dashboard from './pages/Dashboard';
+import Login from './pages/Login';
+import Signup from './pages/Signup';
+import AddTransaction from './pages/AddTransaction';
+import Budget from './pages/Budget';
+import Insights from './pages/Insights';
+import Transactions from './pages/Transactions';
 
 function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    setIsAuthenticated(!!token);
+    setIsLoading(false);
+  }, []);
+
+  const handleLogin = (token) => {
+    localStorage.setItem('token', token);
+    setIsAuthenticated(true);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    setIsAuthenticated(false);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="mobile-wrapper flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
   return (
-    <div className="App">
-      <BrowserRouter>
+    <Router>
+      <div className="min-h-screen bg-[hsl(var(--background))]">
+        <Toaster 
+          position="top-center" 
+          richColors 
+          theme="dark"
+          toastOptions={{
+            style: {
+              background: 'hsl(var(--card))',
+              border: '1px solid hsl(var(--border))',
+              color: 'white',
+            },
+          }}
+        />
         <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
+          <Route 
+            path="/login" 
+            element={
+              isAuthenticated ? <Navigate to="/" /> : <Login onLogin={handleLogin} />
+            } 
+          />
+          <Route 
+            path="/signup" 
+            element={
+              isAuthenticated ? <Navigate to="/" /> : <Signup onLogin={handleLogin} />
+            } 
+          />
+          <Route 
+            path="/" 
+            element={
+              isAuthenticated ? <Dashboard onLogout={handleLogout} /> : <Navigate to="/login" />
+            } 
+          />
+          <Route 
+            path="/add" 
+            element={
+              isAuthenticated ? <AddTransaction /> : <Navigate to="/login" />
+            } 
+          />
+          <Route 
+            path="/budget" 
+            element={
+              isAuthenticated ? <Budget /> : <Navigate to="/login" />
+            } 
+          />
+          <Route 
+            path="/insights" 
+            element={
+              isAuthenticated ? <Insights /> : <Navigate to="/login" />
+            } 
+          />
+          <Route 
+            path="/transactions" 
+            element={
+              isAuthenticated ? <Transactions /> : <Navigate to="/login" />
+            } 
+          />
         </Routes>
-      </BrowserRouter>
-    </div>
+      </div>
+    </Router>
   );
 }
 
